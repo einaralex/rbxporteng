@@ -4307,7 +4307,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 [[package]]
 name = "rekordbox-to-engine"
 version = "0.1.0"
-source = "git+https://github.com/einaralex/rb-engine?rev=7c68cb0ae9cd4f0085505b2c8f1106aff07ce941#7c68cb0ae9cd4f0085505b2c8f1106aff07ce941"
+source = "git+https://github.com/einaralex/rb-engine?rev=67a635203f01fe5c9726a7272c9e007b43f5514c#67a635203f01fe5c9726a7272c9e007b43f5514c"
 dependencies = [
  "anyhow",
  "crc32fast",

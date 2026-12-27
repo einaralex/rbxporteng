@@ -1751,5 +1751,7 @@
   "Prepare USB for Engine DJ after export": "Prepare USB for Engine DJ after export",
   "Preparing USB for Engine DJ": "Preparing USB for Engine DJ",
   "Run Engine DJ analysis after the Rekordbox export finishes, before ejecting. Requires macOS and Engine DJ. Unchanged USB libraries created by this app refresh automatically; otherwise, you will be asked before replacement.": "Run Engine DJ analysis after the Rekordbox export finishes, before ejecting. Requires macOS and Engine DJ. Unchanged USB libraries created by this app refresh automatically; otherwise, you will be asked before replacement.",
-  "External helper executable override (optional)": "External helper executable override (optional)"
+  "External helper executable override (optional)": "External helper executable override (optional)",
+  "Concurrent Engine analyses per USB": "Concurrent Engine analyses per USB",
+  "Default: 4. Higher values use more CPU and memory. If you use an external helper, custom values require --jobs support.": "Default: 4. Higher values use more CPU and memory. If you use an external helper, custom values require --jobs support."
 }

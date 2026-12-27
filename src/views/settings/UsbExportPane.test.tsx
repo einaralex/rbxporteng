@@ -160,3 +160,25 @@ it("offers automatic Engine preparation after export", () => {
   act(() => option?.click());
   expect(update).toHaveBeenCalledWith("usbExport", { prepareEngine: true });
 });
+
+it("saves the concurrent Engine analysis limit", () => {
+  const update = vi.fn();
+  const preferences = {
+    ...DEFAULT_PREFERENCES,
+    usbExport: { ...DEFAULT_PREFERENCES.usbExport, prepareEngine: true },
+  };
+  act(() => root.render(
+    <PreferencesProvider value={{ preferences, update, reset: vi.fn() }}>
+      <UsbExportPane />
+    </PreferencesProvider>,
+  ));
+  const jobs = host.querySelector<HTMLSelectElement>('select[id$="-engine-jobs"]')!;
+  expect(jobs.disabled).toBe(false);
+  expect(jobs.value).toBe("4");
+  expect(jobs.options).toHaveLength(16);
+  act(() => {
+    jobs.value = "2";
+    jobs.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(update).toHaveBeenCalledWith("usbExport", { engineJobs: 2 });
+});

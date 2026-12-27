@@ -1068,6 +1068,7 @@ pub async fn export_playlist<R: tauri::Runtime>(
     delete_unlisted_music: Option<bool>,
     compatibility_format: Option<rbl_export::CompatibilityFormat>,
     engine_executable: Option<String>,
+    engine_jobs: Option<u8>,
 ) -> AppResult<ExportReportDto> {
     let library = state.library()?;
     let share = state.share_root();
@@ -1077,6 +1078,7 @@ pub async fn export_playlist<R: tauri::Runtime>(
         let destination = std::path::Path::new(&destination);
         let mut reservation = reserve_export(&progress_app, destination)?;
         reservation.engine_executable = engine_executable;
+        reservation.engine_jobs = engine_jobs.unwrap_or(crate::engine_export::DEFAULT_JOBS);
         let selection = playlist_export_selection(&state, &library, &share, destination, &playlist, delete_unlisted_music.unwrap_or(false))?;
         write_export_registered(&progress_app, destination, &selection, defaults.as_ref(), compatibility_format, &reservation)
     })
@@ -1167,6 +1169,7 @@ pub async fn sync_devices<R: tauri::Runtime>(
     compatibility_format: Option<rbl_export::CompatibilityFormat>,
     verify_all: Option<bool>,
     engine_executable: Option<String>,
+    engine_jobs: Option<u8>,
 ) -> AppResult<Vec<SyncDeviceReportDto>> {
     let library = state.library()?;
     let share = state.share_root();
@@ -1181,7 +1184,9 @@ pub async fn sync_devices<R: tauri::Runtime>(
         }
         let reservations: Vec<_> = destinations.iter().map(|path| reserve_export(&app, std::path::Path::new(path)).map(|mut ticket| {
             ticket.verify_all = verify_all.unwrap_or(false);
-            ticket.engine_executable.clone_from(&engine_executable); ticket
+            ticket.engine_executable.clone_from(&engine_executable);
+            ticket.engine_jobs = engine_jobs.unwrap_or(crate::engine_export::DEFAULT_JOBS);
+            ticket
         })).collect();
         let selection =
             ExportSelection::from_playlists(&state, &library, &share, &playlists, automatic.unwrap_or(false))?;
@@ -1379,6 +1384,7 @@ pub async fn estimate_sync(
 /// beside what the stick's record says it holds — its playlists, synced
 /// again from the library, and the tracks put there this way before.
 #[tauri::command]
+#[allow(clippy::too_many_arguments, reason = "USB export options supplied by the frontend")]
 pub async fn export_tracks_to_device<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     state: State<'_, Arc<AppState>>,
@@ -1387,6 +1393,7 @@ pub async fn export_tracks_to_device<R: tauri::Runtime>(
     defaults: Option<crate::device_settings::StickDefaultsDto>,
     compatibility_format: Option<rbl_export::CompatibilityFormat>,
     engine_executable: Option<String>,
+    engine_jobs: Option<u8>,
 ) -> AppResult<ExportReportDto> {
     let library = state.library()?;
     let share = state.share_root();
@@ -1396,6 +1403,7 @@ pub async fn export_tracks_to_device<R: tauri::Runtime>(
         let stick = std::path::Path::new(&destination);
         let mut reservation = reserve_export(&progress_app, stick)?;
         reservation.engine_executable = engine_executable;
+        reservation.engine_jobs = engine_jobs.unwrap_or(crate::engine_export::DEFAULT_JOBS);
         let selection = track_export_selection(&state, &library, &share, stick, &tracks)?;
         write_export_registered(&progress_app, stick, &selection, defaults.as_ref(), compatibility_format, &reservation)
     })
@@ -1891,6 +1899,7 @@ struct ExportReservation<R: tauri::Runtime> {
     volume: Option<rbl_core::durable::VolumeIdentity>,
     verify_all: bool,
     engine_executable: Option<String>,
+    engine_jobs: u8,
 }
 
 impl<R: tauri::Runtime> ExportReservation<R> {
@@ -1939,7 +1948,7 @@ fn reserve_export<R: tauri::Runtime>(app: &tauri::AppHandle<R>, destination: &st
     jobs.insert(path.clone(), progress.clone());
     drop(jobs); drop(controls);
     let _ = tauri::Emitter::emit(app, "export:progress", progress);
-    Ok(ExportReservation { app: app.clone(), path, id, cancel, started: std::time::Instant::now(), volume: Some(volume), verify_all: false, engine_executable: None })
+    Ok(ExportReservation { app: app.clone(), path, id, cancel, started: std::time::Instant::now(), volume: Some(volume), verify_all: false, engine_executable: None, engine_jobs: crate::engine_export::DEFAULT_JOBS })
 }
 
 fn set_export_stage<R: tauri::Runtime>(app: &tauri::AppHandle<R>, destination: &std::path::Path, state: &'static str) {
@@ -2077,7 +2086,7 @@ fn write_export_registered<R: tauri::Runtime>(
 ) -> AppResult<ExportReportDto> {
     reservation.check(destination)?;
     let replace_engine = if let Some(executable) = reservation.engine_executable.as_deref() {
-        let choice = crate::engine_export::preflight_with_replacement(destination, executable, |reason| {
+        let choice = crate::engine_export::preflight_with_replacement(destination, executable, reservation.engine_jobs, |reason| {
             // Several USB workers can reach this point together. Show one
             // destructive choice at a time so its device stays unambiguous.
             let Ok(_prompt) = ENGINE_REPLACE_PROMPT.lock() else { return false };
@@ -2170,7 +2179,7 @@ fn write_export_registered<R: tauri::Runtime>(
                     "Rekordbox export was incomplete. Engine DJ preparation was not started; review the USB export before retrying."));
             }
             emit("engine", 0, String::new(), None);
-            crate::engine_export::prepare(destination, executable, replace_engine).map_err(|error| AppError::new(
+            crate::engine_export::prepare(destination, executable, replace_engine, reservation.engine_jobs).map_err(|error| AppError::new(
                 ErrorKind::Internal,
                 format!("Rekordbox export completed, but Engine DJ preparation failed: {error} The USB has not been ejected."),
             ))?;

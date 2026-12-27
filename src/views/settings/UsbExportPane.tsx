@@ -87,6 +87,16 @@ export function UsbExportPane() {
           disabled={!preferences.usbExport.prepareEngine}
           value={preferences.usbExport.engineExecutable}
           onChange={event => update("usbExport", { engineExecutable: event.target.value })} />
+        <div className={styles.format}>
+          <label htmlFor={`${id}-engine-jobs`}>{t("Concurrent Engine analyses per USB")}</label>
+          <select id={`${id}-engine-jobs`} disabled={!preferences.usbExport.prepareEngine}
+            value={preferences.usbExport.engineJobs}
+            onChange={event => update("usbExport", { engineJobs: Number(event.target.value) })}>
+            {Array.from({ length: 16 }, (_, index) => index + 1).map(jobs =>
+              <option key={jobs} value={jobs}>{jobs}</option>)}
+          </select>
+        </div>
+        <p className={styles.description}>{t("Default: 4. Higher values use more CPU and memory. If you use an external helper, custom values require --jobs support.")}</p>
       </div>
     </Section>
     <Section title={t("Import")} id={USB_EXPORT_SECTIONS.import}>

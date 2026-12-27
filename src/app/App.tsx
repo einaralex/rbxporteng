@@ -554,6 +554,7 @@ function AppBody() {
   // gets on export; the same shape goes with every export call.
   const stickDefaults = prefs.preferences.djSystem;
   const engineExecutable = prefs.preferences.usbExport.prepareEngine ? prefs.preferences.usbExport.engineExecutable : undefined;
+  const engineJobs = prefs.preferences.usbExport.prepareEngine ? prefs.preferences.usbExport.engineJobs : undefined;
   const deleteUnlistedMusic = prefs.preferences.usbExport.deleteUnlistedMusic;
   const compatibilityFormat = prefs.preferences.usbExport.maximumCompatibility ? prefs.preferences.usbExport.conversionFormat : undefined;
   /** How much of the window the deck takes, kept across restarts. */
@@ -2030,7 +2031,7 @@ function AppBody() {
       void (async () => {
         try {
           const backend = await getBackend();
-          const written = await backend.exportTracksToDevice([...ids], path, stickDefaults, compatibilityFormat, engineExecutable);
+          const written = await backend.exportTracksToDevice([...ids], path, stickDefaults, compatibilityFormat, engineExecutable, engineJobs);
           report(exportSummary(name, written, t));
           setDevices(await backend.listDevices());
         } catch (e) {
@@ -2041,7 +2042,7 @@ function AppBody() {
         }
       })();
     },
-    [devices, report, refuse, stickDefaults, compatibilityFormat, engineExecutable, t],
+    [devices, report, refuse, stickDefaults, compatibilityFormat, engineExecutable, engineJobs, t],
   );
 
   // Export Loop As WAV: where to, then the loop's stretch of the track.
@@ -2803,7 +2804,7 @@ function AppBody() {
       report(`Writing ${name} to ${device.name}…`);
       try {
         const backend = await getBackend();
-        const written = await backend.exportPlaylist(playlistId, device.path, stickDefaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable);
+        const written = await backend.exportPlaylist(playlistId, device.path, stickDefaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable, engineJobs);
         const said = exportSummary(device.name, written, t);
         report(said);
         setDevices(await backend.listDevices());
@@ -2819,7 +2820,7 @@ function AppBody() {
         setSyncing(false);
       }
     },
-    [tree, report, refuse, stickDefaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable, t],
+    [tree, report, refuse, stickDefaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable, engineJobs, t],
   );
 
   const syncToDevice = useCallback(

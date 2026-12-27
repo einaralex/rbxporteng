@@ -6,12 +6,22 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-pub fn prepare(destination: &Path, executable: &str, replace_existing: bool) -> Result<(), String> {
+pub const DEFAULT_JOBS: u8 = 4;
+
+fn validate_jobs(jobs: u8) -> Result<usize, String> {
+    if !(1..=16).contains(&jobs) {
+        return Err("Concurrent Engine analyses must be between 1 and 16.".to_owned());
+    }
+    Ok(usize::from(jobs))
+}
+
+pub fn prepare(destination: &Path, executable: &str, replace_existing: bool, jobs: u8) -> Result<(), String> {
+    let jobs = validate_jobs(jobs)?;
     if executable.trim().is_empty() {
         preflight(destination, executable, replace_existing)?;
         #[cfg(target_os = "macos")]
         {
-            rekordbox_to_engine::prepare_usb_with_options(destination, replace_existing)
+            rekordbox_to_engine::prepare_usb_with_options_and_jobs(destination, replace_existing, jobs)
                 .map(|_| ())
                 .map_err(|e| format!("Engine DJ preparation failed: {e:#}"))
         }
@@ -20,7 +30,7 @@ pub fn prepare(destination: &Path, executable: &str, replace_existing: bool) -> 
             Err("Engine DJ preparation currently requires macOS.".to_owned())
         }
     } else {
-        run(destination, executable)
+        run(destination, executable, jobs)
     }
 }
 
@@ -59,8 +69,10 @@ pub fn preflight(destination: &Path, executable: &str, replace_existing: bool) -
 pub fn preflight_with_replacement(
     destination: &Path,
     executable: &str,
+    jobs: u8,
     confirm: impl FnOnce(&str) -> bool,
 ) -> Result<Option<bool>, String> {
+    validate_jobs(jobs)?;
     match preflight(destination, executable, false) {
         Ok(()) => Ok(Some(false)),
         Err(error) => {
@@ -83,7 +95,7 @@ pub fn preflight_with_replacement(
     }
 }
 
-fn run(destination: &Path, executable: &str) -> Result<(), String> {
+fn run(destination: &Path, executable: &str, jobs: usize) -> Result<(), String> {
     preflight(destination, executable, false)?;
     let target = destination.canonicalize().map_err(|e| format!("USB is not accessible: {e}"))?;
     let modern = ["PIONEER", ".PIONEER"].into_iter()
@@ -99,8 +111,12 @@ fn run(destination: &Path, executable: &str) -> Result<(), String> {
     let executable = executable;
     // Pass paths as arguments, never shell text. stdout is the helper's large
     // JSON report; stderr contains diagnostics and analysis progress.
-    let mut child = Command::new(executable)
-        .arg("--target").arg(&target)
+    let mut command = Command::new(executable);
+    command.arg("--target").arg(&target);
+    if jobs != usize::from(DEFAULT_JOBS) {
+        command.arg("--jobs").arg(jobs.to_string());
+    }
+    let mut child = command
         .env("PATH", path)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start helper ({executable}): {e}. Check the executable path in USB Export preferences."))?;
@@ -158,7 +174,7 @@ mod tests {
             Self(root)
         }
         fn target(&self) -> PathBuf { self.0.join("USB with spaces; literal") }
-        fn run(&self) -> Result<(), String> { run(&self.target(), self.0.join("fake rb-engine").to_str().unwrap()) }
+        fn run(&self) -> Result<(), String> { run(&self.target(), self.0.join("fake rb-engine").to_str().unwrap(), usize::from(DEFAULT_JOBS)) }
     }
     impl Drop for Fixture { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
 
@@ -167,6 +183,18 @@ mod tests {
         let f = Fixture::new("test \"$#\" = 2\ntest \"$1\" = --target\nmkdir \"$2/Engine Library\"");
         f.run().unwrap();
         assert!(f.target().join("Engine Library").is_dir());
+    }
+    #[test]
+    fn forwards_a_custom_job_limit_to_an_external_helper() {
+        let f = Fixture::new("test \"$#\" = 4\ntest \"$3\" = --jobs\ntest \"$4\" = 2\nmkdir \"$2/Engine Library\"");
+        run(&f.target(), f.0.join("fake rb-engine").to_str().unwrap(), 2).unwrap();
+        assert!(f.target().join("Engine Library").is_dir());
+    }
+    #[test]
+    fn rejects_invalid_job_limits() {
+        assert!(validate_jobs(0).is_err());
+        assert!(validate_jobs(17).is_err());
+        assert_eq!(validate_jobs(DEFAULT_JOBS).unwrap(), 4);
     }
     #[test]
     fn reports_failure_and_preserves_pioneer_export() {
@@ -186,19 +214,19 @@ mod tests {
         let f = Fixture::new("exit 0");
         fs::create_dir(f.target().join("Engine Library")).unwrap();
         fs::write(f.target().join("Engine Library/player-notes"), b"keep").unwrap();
-        let declined = preflight_with_replacement(&f.target(), "", |reason| {
+        let declined = preflight_with_replacement(&f.target(), "", DEFAULT_JOBS, |reason| {
             assert!(reason.contains("not managed"));
             false
         }).unwrap();
         assert_eq!(declined, None);
         assert_eq!(fs::read(f.target().join("Engine Library/player-notes")).unwrap(), b"keep");
-        let accepted = preflight_with_replacement(&f.target(), "", |_| true).unwrap();
+        let accepted = preflight_with_replacement(&f.target(), "", DEFAULT_JOBS, |_| true).unwrap();
         assert_eq!(accepted, Some(true));
     }
     #[test]
     fn first_export_does_not_request_replacement() {
         let f = Fixture::new("exit 0");
-        assert_eq!(preflight_with_replacement(&f.target(), "", |_| panic!("unexpected confirmation")).unwrap(), Some(false));
+        assert_eq!(preflight_with_replacement(&f.target(), "", DEFAULT_JOBS, |_| panic!("unexpected confirmation")).unwrap(), Some(false));
     }
     #[test]
     fn rejects_missing_or_ambiguous_modern_export() {
