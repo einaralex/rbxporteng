@@ -551,6 +551,8 @@ export interface Backend {
     compatibilityFormat?: "wav" | "aiff" | "mp3",
     /** Prepare Engine data after export; empty string uses the bundled helper, undefined disables it. */
     engineExecutable?: string,
+    /** Maximum concurrent Engine analyses per USB export (1–16, default 4). */
+    engineJobs?: number,
   ): Promise<ExportReport>;
 
   /**
@@ -558,7 +560,7 @@ export interface Backend {
    * beside what the stick already holds. A later sync keeps them unless
    * deleteUnlistedMusic is enabled.
    */
-  exportTracksToDevice(tracks: string[], destination: string, defaults?: StickDefaults, compatibilityFormat?: "wav" | "aiff" | "mp3", engineExecutable?: string): Promise<ExportReport>;
+  exportTracksToDevice(tracks: string[], destination: string, defaults?: StickDefaults, compatibilityFormat?: "wav" | "aiff" | "mp3", engineExecutable?: string, engineJobs?: number): Promise<ExportReport>;
 
   /**
    * rekordbox's reference browse categories and sort options: what a
@@ -965,6 +967,8 @@ export interface Backend {
     verifyAll?: boolean,
     /** Prepare Engine data after export; empty string uses the bundled helper, undefined disables it. */
     engineExecutable?: string,
+    /** Maximum concurrent Engine analyses per USB export (1–16, default 4). */
+    engineJobs?: number,
   ): Promise<SyncDeviceReport[]>;
 
   /** Missing source audio in the exact playlists selected for USB export. */

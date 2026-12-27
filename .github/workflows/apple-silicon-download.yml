@@ -15,7 +15,7 @@ jobs:
   build:
     name: Build Apple Silicon DMG
     # Compile the arm64 target on Intel to avoid the hosted macOS arm64 queue.
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     permissions:
       contents: read
     steps:

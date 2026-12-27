@@ -217,14 +217,22 @@ describe("the sliders and the quantize value", () => {
 });
 
  it("defaults Import to cues, history and ratings and preserves saved choices", () => {
-  expect(sanitisePreferences({}).usbExport).toEqual({ prepareEngine: false, engineExecutable: "", deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: true, importButtonSettings: false, importButtonRatings: true });
-  expect(sanitisePreferences({ usbExport: { importButtonHistory: false, importButtonRatings: false } }).usbExport).toEqual({ prepareEngine: false, engineExecutable: "", deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: false, importButtonSettings: false, importButtonRatings: false });
+  expect(sanitisePreferences({}).usbExport).toEqual({ prepareEngine: false, engineExecutable: "", engineJobs: 4, deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: true, importButtonSettings: false, importButtonRatings: true });
+  expect(sanitisePreferences({ usbExport: { importButtonHistory: false, importButtonRatings: false } }).usbExport).toEqual({ prepareEngine: false, engineExecutable: "", engineJobs: 4, deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: false, importButtonSettings: false, importButtonRatings: false });
   expect(sanitisePreferences({ usbExport: { importButtonCues: false, importButtonSettings: true } }).usbExport).toMatchObject({ importButtonCues: false, importButtonHistory: true, importButtonSettings: true });
 });
 
 it("requires an explicit boolean to enable USB music cleanup", () => {
   expect(sanitisePreferences({ usbExport: { deleteUnlistedMusic: true } }).usbExport.deleteUnlistedMusic).toBe(true);
   expect(sanitisePreferences({ usbExport: { deleteUnlistedMusic: "true" } }).usbExport.deleteUnlistedMusic).toBe(false);
+});
+
+it("defaults Engine analysis to four jobs and accepts only supported integer limits", () => {
+  expect(sanitisePreferences({ usbExport: { engineJobs: 1 } }).usbExport.engineJobs).toBe(1);
+  expect(sanitisePreferences({ usbExport: { engineJobs: 16 } }).usbExport.engineJobs).toBe(16);
+  for (const value of [0, 17, 2.5, "8", null]) {
+    expect(sanitisePreferences({ usbExport: { engineJobs: value } }).usbExport.engineJobs).toBe(4);
+  }
 });
 
 it("defaults compatibility conversion to off and WAV, and preserves AIFF and MP3 selections", () => {

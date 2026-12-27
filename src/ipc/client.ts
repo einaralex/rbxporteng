@@ -336,7 +336,7 @@ async function realBackend(): Promise<Backend> {
       if (typeof picked !== "string") return null;
       return invoke<number>("export_xml", { path: picked });
     },
-    exportPlaylist: (playlistId, destination, defaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable) =>
+    exportPlaylist: (playlistId, destination, defaults, deleteUnlistedMusic, compatibilityFormat, engineExecutable, engineJobs) =>
       invoke<ExportReport>("export_playlist", {
         playlist: playlistId,
         destination,
@@ -344,9 +344,10 @@ async function realBackend(): Promise<Backend> {
         deleteUnlistedMusic: deleteUnlistedMusic ?? false,
         compatibilityFormat: compatibilityFormat ?? null,
         engineExecutable: engineExecutable ?? null,
+        engineJobs: engineJobs ?? null,
       }),
-    exportTracksToDevice: (tracks, destination, defaults, compatibilityFormat, engineExecutable) =>
-      invoke<ExportReport>("export_tracks_to_device", { tracks, destination, defaults: defaults ?? null, compatibilityFormat: compatibilityFormat ?? null, engineExecutable: engineExecutable ?? null }),
+    exportTracksToDevice: (tracks, destination, defaults, compatibilityFormat, engineExecutable, engineJobs) =>
+      invoke<ExportReport>("export_tracks_to_device", { tracks, destination, defaults: defaults ?? null, compatibilityFormat: compatibilityFormat ?? null, engineExecutable: engineExecutable ?? null, engineJobs: engineJobs ?? null }),
     referenceStickSettings: () => invoke<ReferenceStickSettings>("reference_stick_settings"),
     listDevices: () => invoke<Device[]>("list_devices"),
     onExportProgress: (listener) => subscribe<ExportProgress>("export:progress", listener),
@@ -571,7 +572,7 @@ async function realBackend(): Promise<Backend> {
       await invoke<void>("open_sync_window");
       return true;
     },
-    syncDevices: (playlists, destinations, defaults, automatic, ejectAfterSync, deleteUnlistedMusic, compatibilityFormat, verifyAll, engineExecutable) =>
+    syncDevices: (playlists, destinations, defaults, automatic, ejectAfterSync, deleteUnlistedMusic, compatibilityFormat, verifyAll, engineExecutable, engineJobs) =>
       invoke<SyncDeviceReport[]>("sync_devices", {
         playlists,
         destinations,
@@ -582,6 +583,7 @@ async function realBackend(): Promise<Backend> {
         compatibilityFormat: compatibilityFormat ?? null,
         verifyAll: verifyAll ?? false,
         engineExecutable: engineExecutable ?? null,
+        engineJobs: engineJobs ?? null,
       }),
     estimateSync: (playlists, destinations, deleteUnlistedMusic, compatibilityFormat) =>
       invoke<SyncEstimate[]>("estimate_sync", {
