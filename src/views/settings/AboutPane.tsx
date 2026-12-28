@@ -13,6 +13,8 @@ import { Github, Globe, Heart, Instagram, Twitch } from "lucide-react";
 import { getBackend } from "@/ipc/client";
 import type { UpdateProgress } from "@/ipc/types";
 import { formatBytes } from "@/lib/changelog";
+import type { UpdateChannel } from "@/lib/preferences";
+import { channelAllows } from "@/lib/updateChannel";
 import { usePreferencesContext } from "@/store/usePreferences";
 import layout from "./PaneLayout.module.css";
 import styles from "./Preferences.module.css";
@@ -59,7 +61,7 @@ export function AboutPane() {
   const t = useTranslation();
   const forkDownloads = import.meta.env.VITE_FORK_DOWNLOADS === "1";
   const { preferences, update } = usePreferencesContext();
-  const { checkUpdates, updateFrequency } = preferences.advanced;
+  const { checkUpdates, updateFrequency, updateChannel } = preferences.advanced;
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ kind: "idle" });
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
@@ -118,13 +120,26 @@ export function AboutPane() {
     void getBackend().then((backend) => backend.openUrl(url)).catch(() => {});
   };
 
+  const changeChannel = (next: UpdateChannel) => {
+    update("advanced", { updateChannel: next });
+    setUpdateStatus({ kind: "idle" });
+    setUpdateError(null);
+    void (async () => {
+      const backend = await getBackend();
+      await backend.setUpdateChannel(next);
+      // What is already in place, or the new channel carries too, stays ready.
+      const ready = await backend.readyUpdate();
+      if (ready) setUpdateStatus({ kind: "ready", version: ready.version });
+    })().catch(() => {});
+  };
+
   const checkForUpdates = () => {
     setUpdateStatus({ kind: "checking" });
     setUpdateError(null);
     void (async () => {
       try {
         const backend = await getBackend();
-        const found = await backend.checkForUpdate();
+        const found = await backend.checkForUpdate(updateChannel);
         if (found.storeInstall) {
           setUpdateStatus({ kind: "store" });
         } else if (found.nixInstall) {
@@ -202,6 +217,23 @@ export function AboutPane() {
             />
           </div>
           <p className={layout.help}>Updates download in the background and install after you quit.</p>
+          <div className={styles.updateControls}>
+            <Select
+              label={t("Update channel")}
+              caption={t("Update channel")}
+              value={updateChannel}
+              choices={[
+                { value: "stable", label: t("Stable") },
+                { value: "nightly", label: t("Nightly") },
+              ]}
+              onChange={changeChannel}
+            />
+          </div>
+          {updateChannel === "nightly" ? (
+            <p className={layout.help}>{t("Nightly builds are newer but less tested. Back up your library before using one.")}</p>
+          ) : version !== null && !channelAllows(updateChannel, version) ? (
+            <p className={layout.help}>{t("This nightly build stays installed until a newer stable version is released.")}</p>
+          ) : null}
           {statusText ? <p className={styles.updateHint} aria-live="polite">{statusText}</p> : null}
           {downloading ? (
             <div className={styles.updateProgressRow}>

@@ -1,57 +1,36 @@
-# GitHub Actions layout
+# GitHub Actions and Hatchet
 
-The entry-point workflows describe orchestration. Reusable workflows and local
-composite actions own implementation details.
+Hatchet runs RBXport PR validation and releases.
 
-## Apple Silicon builds in the einaralex fork
+## Apple Silicon builds in the einaralex repository
 
 `apple-silicon-download.yml` builds an unsigned arm64 DMG on GitHub's hosted
-`macos-15-intel` runner cross-compiling arm64 for pull requests to `main`. After a push or merge to `main`,
-it publishes the verified DMG as the fork's latest GitHub Release. The direct
+`macos-26-intel` runner for pull requests to `main`. After a push or merge to
+`main`, it publishes the verified DMG as the latest GitHub Release. The direct
 download URL is
 `https://github.com/einaralex/rbxporteng/releases/latest/download/rbxport-apple-silicon.dmg`.
-No upstream self-hosted runner, signing secret, or R2 bucket is required. The
-fork skips `ci.yml`'s upstream self-hosted jobs.
 
-Pull requests use a focused validation profile selected from changed paths.
-Manual full validation and the release workflow keep every input at its default
-and therefore run the exhaustive cross-platform, browser, budget, MSRV, and
-workspace test gates before deployment.
+Upstream's Hatchet validation and release workflows use infrastructure that is
+not available in this repository. The local Apple Silicon workflow handles the
+fork's builds and releases.
 
-## Entry points
+## Upstream workflows
 
-- `ci.yml` uses `scripts/ci/validation-plan.mjs` to classify changed files,
-  applies deterministic fixes, and requests only the relevant validation lanes.
-- `release.yml` resolves and records a version, validates it, promotes `main`,
-  builds installers, publishes them, and requests Store submission.
-- `label-issue-platform.yml` labels incoming issues independently of delivery.
-- `support-sync.yml` projects verified issue work state to linked Discord
-  support threads on GitHub events, with an hourly recovery pass.
+- `validate-pr` receives signed PR events from GitHub and reports
+  `Hatchet / Validate` on the exact commit.
+- `rbxport-release` is the manual release workflow. See
+  [Releases](../../docs/development/releases.md).
+- `rbxport-release-nightly` is planned for the nightly channel; see
+  [Channels](../../docs/development/releases.md#channels).
 
-## Reusable validation workflows
 
-- `validation.yml` coordinates the aggregate validation gate.
-- `validate-rust.yml` runs current-toolchain tests and the MSRV check.
-- `validate-windows.yml` checks Windows-native compilation and file paths.
-- `validate-linux.yml` proves the Tauri shell opens a native Linux window.
-- `validate-macos.yml` proves the Intel build launches through Rosetta.
-- `validate-frontend.yml` independently selects lint, build, unit, browser, and
-  bundle-budget checks.
-- `validate-scripts.yml` runs the dependency-free Node script tests.
+- `rbxport-nix-update` refreshes the flake lock and source-build
+  hashes at 06:00 UTC on the first day of each month. It smoke-tests the pinned
+  package before pushing any changes to `dev`. The release workflow separately
+  smoke-tests the new AppImage and updates the published pin.
 
-On pull requests, Rust test and Clippy selection is narrowed by
-`scripts/ci/affected-rust-packages.mjs` to changed workspace crates and their
-reverse dependents. Deploy validation runs workspace-wide Clippy, tests, and
-MSRV checks.
+- `scripts/publish-apt-repo.sh` is the release flow's final task that publishes
+  the signed APT repository; see [Releases](../../docs/development/releases.md#apt-repository).
 
-## Reusable release workflows
-
-- `build-installer.yml` coordinates one platform package.
-- `release-publish.yml` publishes and verifies the R2 feed, prunes old payloads,
-  and announces the release.
-- `release-store.yml` verifies and submits the MSIX to Partner Center.
-
-Installer implementation is further divided under `.github/actions/` into
-builder setup, signing setup, packaging, verification, and cleanup. Keep
-platform-specific commands in those actions so the release state machine stays
-readable and every cleanup path remains explicit.
+The remaining GitHub Actions workflows handle issue labels and event-driven
+support sync.
