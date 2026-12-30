@@ -44,6 +44,9 @@ jobs:
           src/lib/exportProgress.test.ts
       - name: Build the unsigned Apple Silicon DMG
         env:
+          # Reduce release link time on the hosted Intel runner.
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"
           TAURI_BUNDLER_DMG_IGNORE_CI: "false"
         run: >-
           pnpm exec tauri build
